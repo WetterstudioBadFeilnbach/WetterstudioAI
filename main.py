@@ -126,18 +126,34 @@ async def api_pegel():
 
 # Wetter-API
 @app.get("/api/wetter")
-async def api_wetter(
-
+def api_wetter(
     lat: float = Query(...),
     lon: float = Query(...),
-    landkreis: str = Query("")
-
+    landkreis: str = ""
 ):
+    from fastapi import HTTPException
+    import requests
 
-    wetter = aktuelle_wetterdaten(
-        lat,
-        lon
-    )
+    try:
+        wetter = aktuelle_wetterdaten(lat, lon)
+
+        if not isinstance(wetter, dict):
+            raise ValueError("Ungueltige Wetterdaten")
+
+        if wetter.get("temperatur") is None:
+            raise ValueError("Temperatur nicht verfuegbar")
+
+    except (requests.exceptions.RequestException, ValueError, TypeError, KeyError) as exc:
+        print(
+            "WETTER-API: Daten voruebergehend nicht verfuegbar:",
+            type(exc).__name__,
+            flush=True
+        )
+
+        raise HTTPException(
+            status_code=503,
+            detail="Wetterdaten voruebergehend nicht verfuegbar."
+        ) from exc
 
     if landkreis:
         wetter["ort"] = landkreis

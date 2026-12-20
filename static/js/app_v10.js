@@ -25,226 +25,154 @@ document.addEventListener("DOMContentLoaded", () => {
     // Wetter laden
     // --------------------------------------------------
 
-    const wetterCache = {};
 
-    window.ladeWetter = function ladeWetter(lat, lon, landkreis) {
+    const wetterCache = new Map();
+    const laufendeAbfragen = new Map();
+    let aktuelleAuswahl = 0;
 
-        const cacheKey = `${lat.toFixed(4)}_${lon.toFixed(4)}`;
-        const jetzt = Date.now();
+    function wetterAnzeigen(wetter, landkreis) {
+        const setzen = (id, wert) => {
+            const element = document.getElementById(id);
+            if (element) element.textContent = wert;
+        };
 
-        if (
-            wetterCache[cacheKey] &&
-            jetzt - wetterCache[cacheKey].zeit < 1800000
-        ) {
+        const wert = (zahl, einheit) =>
+            typeof zahl === "number" && Number.isFinite(zahl)
+                ? `${zahl} ${einheit}`
+                : "--";
 
-            const wetter = wetterCache[cacheKey].daten;
+        setzen("ort", landkreis);
+        setzen("temperatur", wert(wetter.temperatur, "\u00b0C"));
+        setzen("wind", wert(wetter.wind, "km/h"));
+        setzen("boeen", wert(wetter.boeen, "km/h"));
+        setzen("regen", wert(wetter.niederschlag, "mm"));
+        setzen("luftdruck", wert(wetter.luftdruck, "hPa"));
+        setzen("luftfeuchte", wert(wetter.luftfeuchtigkeit, "%"));
+        setzen("gefuehlt", wert(wetter.gefuehlt, "\u00b0C"));
 
-            document.getElementById("ort").textContent = wetter.ort;
+        setzen(
+            "wettertext",
+            wetter.wettertext || "Wetterdaten nicht verf\u00fcgbar"
+        );
 
-            document.getElementById("temperatur").textContent =
-                wetter.temperatur + " °C";
+        const icons = {
+            0: "\u2600\ufe0f",
+            1: "\ud83c\udf24\ufe0f",
+            2: "\ud83c\udf24\ufe0f",
+            3: "\u2601\ufe0f",
+            45: "\ud83c\udf2b\ufe0f",
+            48: "\ud83c\udf2b\ufe0f",
+            51: "\ud83c\udf26\ufe0f",
+            53: "\ud83c\udf26\ufe0f",
+            55: "\ud83c\udf26\ufe0f",
+            56: "\ud83c\udf26\ufe0f",
+            57: "\ud83c\udf26\ufe0f",
+            61: "\ud83c\udf27\ufe0f",
+            63: "\ud83c\udf27\ufe0f",
+            65: "\ud83c\udf27\ufe0f",
+            66: "\ud83c\udf27\ufe0f",
+            67: "\ud83c\udf27\ufe0f",
+            71: "\u2744\ufe0f",
+            73: "\u2744\ufe0f",
+            75: "\u2744\ufe0f",
+            77: "\u2744\ufe0f",
+            80: "\ud83c\udf26\ufe0f",
+            81: "\ud83c\udf26\ufe0f",
+            82: "\ud83c\udf26\ufe0f",
+            95: "\u26c8\ufe0f",
+            96: "\u26c8\ufe0f",
+            99: "\u26c8\ufe0f"
+        };
 
-            document.getElementById("wettertext").textContent =
-                wetter.wettertext;
+        setzen(
+            "wettericon",
+            wetter.wettercode == null
+                ? "\u2754"
+                : icons[wetter.wettercode] || "\u2754"
+        );
+    }
 
-            let icon = "❔";
+    window.ladeWetter = async function(lat, lon, landkreis) {
+        const auswahl = ++aktuelleAuswahl;
 
-            switch (Number(wetter.wettercode)) {
+        lat = Number(lat);
+        lon = Number(lon);
 
-                case 0:
-                    icon = "☀️";
-                    break;
-
-                case 1:
-                case 2:
-                    icon = "🌤️";
-                    break;
-
-                case 3:
-                    icon = "☁️";
-                    break;
-
-                case 45:
-                case 48:
-                    icon = "🌫️";
-                    break;
-
-                case 51:
-                case 53:
-                case 55:
-                case 56:
-                case 57:
-                    icon = "🌦️";
-                    break;
-
-                case 61:
-                case 63:
-                case 65:
-                case 66:
-                case 67:
-                    icon = "🌧️";
-                    break;
-
-                case 71:
-                case 73:
-                case 75:
-                case 77:
-                    icon = "❄️";
-                    break;
-
-                case 80:
-                case 81:
-                case 82:
-                    icon = "🌦️";
-                    break;
-
-                case 95:
-                case 96:
-                case 99:
-                    icon = "⛈️";
-                    break;
-
-            }
-
-            document.getElementById("wettericon").textContent = icon;
-
-            document.getElementById("wind").textContent =
-                wetter.wind + " km/h";
-
-            document.getElementById("boeen").textContent =
-                wetter.boeen + " km/h";
-
-            document.getElementById("regen").textContent =
-                wetter.niederschlag + " mm";
-
-            document.getElementById("luftdruck").textContent =
-                wetter.luftdruck != null
-                    ? wetter.luftdruck + " hPa"
-                    : "—";
-
-            document.getElementById("luftfeuchte").textContent =
-                wetter.luftfeuchtigkeit + " %";
-
-            document.getElementById("gefuehlt").textContent =
-                wetter.gefuehlt + " °C";
-
-            console.log("Wetter aus Browser-Cache:", landkreis);
-
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
             return;
-
         }
 
+        const key = `${lat.toFixed(4)}_${lon.toFixed(4)}`;
+        const cached = wetterCache.get(key);
 
-        fetch(
-            `/api/wetter?lat=${lat}&lon=${lon}&landkreis=${encodeURIComponent(landkreis)}`
-        )
+        if (cached && Date.now() - cached.zeit < 900000) {
+            wetterAnzeigen(cached.daten, landkreis);
+            return;
+        }
 
-        .then(r => r.json())
+        wetterAnzeigen(
+            {wettertext: "Wetter wird geladen..."},
+            landkreis
+        );
 
-        .then(wetter => {
+        try {
+            if (!laufendeAbfragen.has(key)) {
+                const url = `/api/wetter?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&landkreis=${encodeURIComponent(landkreis)}`;
 
-            wetterCache[cacheKey] = {
-                zeit: Date.now(),
-                daten: wetter
-            };
+                const anfrage = fetch(url)
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error(`HTTP ${response.status}`);
+                        }
+                        return response.json();
+                    })
+                    .then(wetter => {
+                        if (
+                            !wetter ||
+                            typeof wetter.temperatur !== "number" ||
+                            !Number.isFinite(wetter.temperatur)
+                        ) {
+                            throw new Error("Ungueltige Wetterdaten");
+                        }
 
-            document.getElementById("ort").textContent =
-                wetter.ort;
+                        wetterCache.set(key, {
+                            zeit: Date.now(),
+                            daten: wetter
+                        });
 
-            document.getElementById("temperatur").textContent =
-                wetter.temperatur + " °C";
+                        while (wetterCache.size > 128) {
+                            wetterCache.delete(
+                                wetterCache.keys().next().value
+                            );
+                        }
 
-            document.getElementById("wettertext").textContent =
-                wetter.wettertext;
+                        return wetter;
+                    })
+                    .finally(() => laufendeAbfragen.delete(key));
 
-            let icon = "❔";
-
-            switch (Number(wetter.wettercode)) {
-
-                case 0:
-                    icon = "☀️";
-                    break;
-
-                case 1:
-                case 2:
-                    icon = "🌤️";
-                    break;
-
-                case 3:
-                    icon = "☁️";
-                    break;
-
-                case 45:
-                case 48:
-                    icon = "🌫️";
-                    break;
-
-                case 51:
-                case 53:
-                case 55:
-                case 56:
-                case 57:
-                    icon = "🌦️";
-                    break;
-
-                case 61:
-                case 63:
-                case 65:
-                case 66:
-                case 67:
-                    icon = "🌧️";
-                    break;
-
-                case 71:
-                case 73:
-                case 75:
-                case 77:
-                    icon = "❄️";
-                    break;
-
-                case 80:
-                case 81:
-                case 82:
-                    icon = "🌦️";
-                    break;
-
-                case 95:
-                case 96:
-                case 99:
-                    icon = "⛈️";
-                    break;
-
+                laufendeAbfragen.set(key, anfrage);
             }
 
-            document.getElementById("wettericon").textContent =
-                icon;
+            const wetter = await laufendeAbfragen.get(key);
 
-            document.getElementById("wind").textContent =
-                wetter.wind + " km/h";
+            if (auswahl === aktuelleAuswahl) {
+                wetterAnzeigen(wetter, landkreis);
+            }
 
-            document.getElementById("boeen").textContent =
-                wetter.boeen + " km/h";
+        } catch (error) {
+            if (auswahl === aktuelleAuswahl) {
+                wetterAnzeigen(
+                    {
+                        wettertext:
+                            "Wetterdaten vor\u00fcbergehend nicht verf\u00fcgbar"
+                    },
+                    landkreis
+                );
+            }
 
-            document.getElementById("regen").textContent =
-                wetter.niederschlag + " mm";
-
-            document.getElementById("luftdruck").textContent =
-                wetter.luftdruck != null
-                    ? wetter.luftdruck + " hPa"
-                    : "—";
-
-            document.getElementById("luftfeuchte").textContent =
-                wetter.luftfeuchtigkeit + " %";
-
-            document.getElementById("gefuehlt").textContent =
-                wetter.gefuehlt + " °C";
-
-        })
-
-        .catch(error => console.error(error));
-
+            console.warn("Wetterabfrage:", error.message);
+        }
     };
-
 
     // --------------------------------------------------
     // Radar laden

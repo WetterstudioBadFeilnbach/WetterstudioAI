@@ -1,5 +1,90 @@
 import requests
 
+import time
+import threading
+from collections import OrderedDict
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+
+_CACHE_TTL = 900
+_MIN_INTERVAL = 5
+_RATE_LIMIT_PAUSE = 3600
+_CACHE_LIMIT = 256
+
+_cache = OrderedDict()
+_lock = threading.Lock()
+_blocked_until = 0.0
+_next_request = 0.0
+
+
+def _retry_after(response):
+    value = response.headers.get("Retry-After", "")
+    try:
+        return max(_RATE_LIMIT_PAUSE, int(value))
+    except (ValueError, TypeError):
+        try:
+            target = parsedate_to_datetime(value)
+            if target.tzinfo is None:
+                target = target.replace(tzinfo=timezone.utc)
+            seconds = (
+                target - datetime.now(timezone.utc)
+            ).total_seconds()
+            return max(_RATE_LIMIT_PAUSE, seconds)
+        except (ValueError, TypeError, OverflowError):
+            return _RATE_LIMIT_PAUSE
+
+
+def _geschuetzte_abfrage(url, **kwargs):
+    global _blocked_until, _next_request
+
+    with _lock:
+        now = time.monotonic()
+
+        cached = _cache.get(url)
+
+        if cached is not None:
+            timestamp, response = cached
+            if now - timestamp < _CACHE_TTL:
+                _cache.move_to_end(url)
+                return response
+            del _cache[url]
+
+        if now < _blocked_until:
+            raise requests.exceptions.RequestException(
+                "Wetterdatenanbieter: aktive Abfragepause"
+            )
+
+        if now < _next_request:
+            raise requests.exceptions.RequestException(
+                "Wetterdatenanbieter: Mindestabstand aktiv"
+            )
+
+        try:
+            response = requests.get(url, **kwargs)
+        finally:
+            _next_request = time.monotonic() + _MIN_INTERVAL
+
+        if response.status_code == 429:
+            _blocked_until = (
+                time.monotonic() + _retry_after(response)
+            )
+            print("OPENMETEO: Abrufpause wegen HTTP 429", flush=True)
+
+        elif response.status_code >= 500:
+            _blocked_until = time.monotonic() + 300
+
+        response.raise_for_status()
+
+        _cache[url] = (time.monotonic(), response)
+        _cache.move_to_end(url)
+
+        while len(_cache) > _CACHE_LIMIT:
+            _cache.popitem(last=False)
+
+        return response
+
+
+
 
 def wettertext(code, is_day=1):
 
@@ -64,7 +149,7 @@ def tagesvorhersage_mit_wettermodell(
         flush=True
     )
 
-    antwort = requests.get(
+    antwort = _geschuetzte_abfrage(
         url,
         timeout=30,
         headers={
@@ -150,7 +235,7 @@ def aktuelle_wetterdaten(lat, lon):
         "&timezone=Europe%2FBerlin"
     )
 
-    antwort = requests.get(
+    antwort = _geschuetzte_abfrage(
         url,
         timeout=30,
         headers={
