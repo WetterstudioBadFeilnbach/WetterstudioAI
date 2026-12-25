@@ -4,7 +4,7 @@ FEATURES = {
     "FastAPI": True,
     "DWD-Warnungen": True,
     "Deutschlandkarte": True,
-    "Landkreissuche": False,
+    "Landkreissuche": True,
     "Radar": True,
     "Live-Wetterdaten": True,
     "Wind": True,
