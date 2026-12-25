@@ -55,9 +55,7 @@ def _geschuetzte_abfrage(url, **kwargs):
             )
 
         if now < _next_request:
-            raise requests.exceptions.RequestException(
-                "Wetterdatenanbieter: Mindestabstand aktiv"
-            )
+            time.sleep(_next_request - now)
 
         try:
             response = requests.get(url, **kwargs)

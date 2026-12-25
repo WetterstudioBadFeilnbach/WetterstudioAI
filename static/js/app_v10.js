@@ -92,7 +92,9 @@ document.addEventListener("DOMContentLoaded", () => {
         );
     }
 
+    let wetterTimer;
     window.ladeWetter = async function(lat, lon, landkreis) {
+        clearTimeout(wetterTimer);
         const auswahl = ++aktuelleAuswahl;
 
         lat = Number(lat);
@@ -107,6 +109,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (cached && Date.now() - cached.zeit < 900000) {
             wetterAnzeigen(cached.daten, landkreis);
+            wetterTimer = setTimeout(() => window.ladeWetter(lat, lon, landkreis), Math.max(1000, 900000 - (Date.now() - cached.zeit)));
             return;
         }
 
@@ -157,6 +160,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             if (auswahl === aktuelleAuswahl) {
                 wetterAnzeigen(wetter, landkreis);
+                wetterTimer = setTimeout(() => window.ladeWetter(lat, lon, landkreis), 900000);
             }
 
         } catch (error) {
@@ -170,6 +174,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 );
             }
 
+            if (auswahl === aktuelleAuswahl) { wetterTimer = setTimeout(() => window.ladeWetter(lat, lon, landkreis), 120000); }
             console.warn("Wetterabfrage:", error.message);
         }
     };
@@ -504,6 +509,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                         .on("click", function(e) {
 
+                            const wetterMitte = layer.getBounds().getCenter(); window.ladeWetter(wetterMitte.lat, wetterMitte.lng, landkreis);
                             let warnungenFuerGebiet =
                                 findeWarnungen(landkreis);
 
@@ -586,6 +592,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 layer
                                     .getBounds()
                                     .getCenter();
+                            window.ladeWetter(mitte.lat, mitte.lng, landkreis);
 
                             // Popup direkt mit der Warnung öffnen,
                             // die diese Warnfläche erzeugt hat.
