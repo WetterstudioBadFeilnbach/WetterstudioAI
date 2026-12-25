@@ -660,12 +660,12 @@ margin: 0 auto;
 
 /* Deutschland-Warnkarte: breitere Darstellung */
 #deutschlandkarte-section {
-    width: min(1600px, calc(100vw - 40px));
-    max-width: none;
+    width: 100%;
+    max-width: 100%;
     box-sizing: border-box;
     position: relative;
-    left: 50%;
-    transform: translateX(-50%);
+    left: auto;
+    transform: none;
 }
 /* Deutschland-Warnkarte: Vollbildmodus */
 #deutschlandkarte-section:fullscreen {
