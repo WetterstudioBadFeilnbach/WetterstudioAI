@@ -636,6 +636,7 @@ document.addEventListener("DOMContentLoaded", () => {
         // --------------------------------------------------
 
         geojsonLayer.addTo(map);
+        initSearch(map, geojsonLayer, suche, suchErgebnisse);
         warnsymbolLayer.addTo(map);
 
         console.log(

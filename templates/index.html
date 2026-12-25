@@ -351,10 +351,10 @@
             <input
                 type="text"
                 id="landkreisSuche"
-                placeholder="🔍 Landkreis suchen..."
+                placeholder="Ort oder Landkreis suchen..."
                 autocomplete="off">
 
-            <div id="suchErgebnisse"></div>
+            <div id="suchErgebnisse" style="max-height:300px;overflow-y:auto;"></div><small>Ortsdaten: GeoNames (CC BY 4.0)</small>
 
         </div>
 
@@ -1990,7 +1990,8 @@ document.addEventListener(
 })();
 </script>
 
-<script src="/static/js/app_v10.js?v=20261225-wetterfix2"></script>
+<script src="/static/js/search.js?v=20261225-ortssuche"></script>
+<script src="/static/js/app_v10.js?v=20261225-ortssuche"></script>
 <script src="/static/js/warnkarte.js?v=20260826-2"></script>
 <script src="/static/js/deutschlandkarte-extra.js?v=1"></script>
 <script src="/static/js/deutschlandkarte-staedte.js?v=1"></script>
