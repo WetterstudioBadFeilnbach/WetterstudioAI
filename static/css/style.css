@@ -693,3 +693,14 @@ margin: 0 auto;
     min-height: 0;
     height: auto !important;
 }
+
+
+/* Ortsanzeige: lange Ortsnamen innerhalb der Wetterkachel */
+.live-dashboard .card h3#ort {
+    font-size: 1.4rem;
+    line-height: 1.2;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
